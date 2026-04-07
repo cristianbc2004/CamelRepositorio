@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { AppButton } from '../src/components/ui/app-button';
@@ -16,8 +16,74 @@ export default function IndexScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [activePage, setActivePage] = useState<'home' | 'time' | 'weather'>(
+    'home'
+  );
+  const [currentTime, setCurrentTime] = useState(() =>
+    new Date().toLocaleTimeString()
+  );
+  const [weatherSummary, setWeatherSummary] = useState('Loading weather...');
+  const [weatherError, setWeatherError] = useState('');
+
+  useEffect(() => {
+    if (!isLoggedIn || activePage !== 'time') {
+      return;
+    }
+
+    const intervalId = setInterval(() => {
+      setCurrentTime(new Date().toLocaleTimeString());
+    }, 1000);
+
+    return () => clearInterval(intervalId);
+  }, [activePage, isLoggedIn]);
+
+  useEffect(() => {
+    if (!isLoggedIn || activePage !== 'weather') {
+      return;
+    }
+
+    let isCancelled = false;
+
+    const loadWeather = async () => {
+      try {
+        setWeatherError('');
+        setWeatherSummary('Loading weather...');
+
+        const weatherResponse = await fetch(
+          'https://api.open-meteo.com/v1/forecast?latitude=36.6002&longitude=-6.2330&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto'
+        );
+
+        if (!weatherResponse.ok) {
+          throw new Error('Weather request failed.');
+        }
+
+        const weatherData = await weatherResponse.json();
+        const current = weatherData.current;
+
+        if (!current || isCancelled) {
+          return;
+        }
+
+        const weatherLabel = getWeatherLabel(current.weather_code);
+        setWeatherSummary(
+          `${weatherLabel}. ${current.temperature_2m}°C, feels like ${current.apparent_temperature}°C, wind ${current.wind_speed_10m} km/h.`
+        );
+      } catch {
+        if (!isCancelled) {
+          setWeatherError(
+            'Weather could not be loaded right now. Please try again in a moment.'
+          );
+        }
+      }
+    };
+
+    loadWeather();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [activePage, isLoggedIn]);
 
   const handleLogin = () => {
     const isValidUser =
@@ -26,30 +92,106 @@ export default function IndexScreen() {
 
     if (!isValidUser) {
       setErrorMessage('Invalid credentials. Try admin / admin.');
-      setSuccessMessage('');
       setIsLoggedIn(false);
       return;
     }
 
     setErrorMessage('');
-    setSuccessMessage('');
     setIsLoggedIn(true);
+    setActivePage('home');
   };
 
   const handleLogout = () => {
     setUsername('');
     setPassword('');
     setErrorMessage('');
-    setSuccessMessage('');
     setIsLoggedIn(false);
+    setActivePage('home');
+  };
+
+  const refreshWeather = () => {
+    setActivePage('home');
+    setTimeout(() => setActivePage('weather'), 0);
   };
 
   if (isLoggedIn) {
+    if (activePage === 'time') {
+      return (
+        <ScreenContainer>
+          <View className="gap-6">
+            <View className="items-center gap-3 rounded-[28px] bg-white px-6 py-8">
+              <AppText variant="hero">Current time</AppText>
+              <AppText variant="body" color={tokens.color.text.secondary}>
+                This page updates every second with the device local time.
+              </AppText>
+            </View>
+
+            <SectionCard title="Clock">
+              <View className="items-center gap-3">
+                <AppText variant="hero">{currentTime}</AppText>
+                <AppText variant="body" color={tokens.color.text.secondary}>
+                  Local device time
+                </AppText>
+              </View>
+            </SectionCard>
+
+            <View className="flex-row gap-3">
+              <AppButton
+                label="Back home"
+                variant="secondary"
+                onPress={() => setActivePage('home')}
+              />
+              <AppButton label="Log out" onPress={handleLogout} />
+            </View>
+          </View>
+        </ScreenContainer>
+      );
+    }
+
+    if (activePage === 'weather') {
+      return (
+        <ScreenContainer>
+          <View className="gap-6">
+            <View className="items-center gap-3 rounded-[28px] bg-white px-6 py-8">
+              <AppText variant="hero">Weather in El Puerto</AppText>
+              <AppText variant="body" color={tokens.color.text.secondary}>
+                Current weather for El Puerto de Santa Maria, Cadiz.
+              </AppText>
+            </View>
+
+            <SectionCard title="Current conditions">
+              <View className="gap-3">
+                <AppText variant="bodyStrong">El Puerto de Santa Maria</AppText>
+                <AppText variant="body" color={tokens.color.text.secondary}>
+                  {weatherError || weatherSummary}
+                </AppText>
+              </View>
+            </SectionCard>
+
+            <View className="flex-row gap-3">
+              <AppButton
+                label="Refresh"
+                variant="secondary"
+                onPress={refreshWeather}
+              />
+              <AppButton
+                label="Back home"
+                variant="secondary"
+                onPress={() => setActivePage('home')}
+              />
+            </View>
+
+            <AppButton label="Log out" onPress={handleLogout} />
+          </View>
+        </ScreenContainer>
+      );
+    }
+
     return (
       <ScreenContainer>
         <View className="gap-6">
           <View className="items-center gap-3 rounded-[28px] bg-white px-6 py-8">
-            <AppText variant="hero">Hi admin 👋</AppText>
+            <AppText variant="hero">{'Hi admin \u{1F44B}'}</AppText>
             <AppText variant="body" color={tokens.color.text.secondary}>
               Welcome to your mock home screen.
             </AppText>
@@ -65,7 +207,25 @@ export default function IndexScreen() {
             </View>
           </SectionCard>
 
-          <AppButton label="Log out" variant="secondary" onPress={handleLogout} />
+          <View className="flex-row gap-3">
+            <AppButton
+              label="Open time page"
+              onPress={() => setActivePage('time')}
+            />
+            <AppButton
+              label="Open weather"
+              variant="secondary"
+              onPress={() => setActivePage('weather')}
+            />
+          </View>
+
+          <View className="flex-row gap-3">
+            <AppButton
+              label="Log out"
+              variant="secondary"
+              onPress={handleLogout}
+            />
+          </View>
         </View>
       </ScreenContainer>
     );
@@ -129,4 +289,30 @@ export default function IndexScreen() {
       </View>
     </ScreenContainer>
   );
+}
+
+function getWeatherLabel(weatherCode: number) {
+  const weatherMap: Record<number, string> = {
+    0: 'Clear sky',
+    1: 'Mainly clear',
+    2: 'Partly cloudy',
+    3: 'Overcast',
+    45: 'Fog',
+    48: 'Depositing rime fog',
+    51: 'Light drizzle',
+    53: 'Moderate drizzle',
+    55: 'Dense drizzle',
+    61: 'Slight rain',
+    63: 'Moderate rain',
+    65: 'Heavy rain',
+    71: 'Slight snow',
+    73: 'Moderate snow',
+    75: 'Heavy snow',
+    80: 'Rain showers',
+    81: 'Moderate rain showers',
+    82: 'Violent rain showers',
+    95: 'Thunderstorm',
+  };
+
+  return weatherMap[weatherCode] ?? 'Unknown weather';
 }
