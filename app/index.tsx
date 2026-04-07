@@ -16,6 +16,7 @@ export default function IndexScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   const handleLogin = () => {
@@ -25,43 +26,41 @@ export default function IndexScreen() {
 
     if (!isValidUser) {
       setErrorMessage('Invalid credentials. Try admin / admin.');
+      setSuccessMessage('');
       setIsLoggedIn(false);
       return;
     }
 
     setErrorMessage('');
+    setSuccessMessage('');
     setIsLoggedIn(true);
   };
 
   const handleLogout = () => {
-    setIsLoggedIn(false);
     setUsername('');
     setPassword('');
     setErrorMessage('');
+    setSuccessMessage('');
+    setIsLoggedIn(false);
   };
 
   if (isLoggedIn) {
     return (
       <ScreenContainer>
         <View className="gap-6">
-          <View className="gap-3">
-            <AppText variant="eyebrow">Nexum Mock Access</AppText>
-            <AppText variant="hero">Welcome, admin</AppText>
+          <View className="items-center gap-3 rounded-[28px] bg-white px-6 py-8">
+            <AppText variant="hero">Hi admin 👋</AppText>
             <AppText variant="body" color={tokens.color.text.secondary}>
-              This is a basic mocked session so you can keep building the real
-              auth flow later.
+              Welcome to your mock home screen.
             </AppText>
           </View>
 
-          <SectionCard title="Session summary">
+          <SectionCard title="Home">
             <View className="gap-3">
-              <AppText variant="bodyStrong">Role: Administrator</AppText>
-              <AppText variant="body">
-                Status: Authenticated with local mock credentials.
-              </AppText>
-              <AppText variant="body">
-                Next step: replace this with your real backend or onboarding
-                flow.
+              <AppText variant="bodyStrong">You are logged in correctly.</AppText>
+              <AppText variant="body" color={tokens.color.text.secondary}>
+                This is a basic home view shown after signing in with the mock
+                credentials.
               </AppText>
             </View>
           </SectionCard>
