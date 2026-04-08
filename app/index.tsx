@@ -12,20 +12,77 @@ const mockCredentials = {
   password: 'admin',
 };
 
+const laLigaTeams = [
+  'Atletico de Madrid',
+  'Athletic Club',
+  'Barcelona',
+  'Real Betis',
+  'Real Madrid',
+  'Real Sociedad',
+  'Sevilla',
+  'Valencia',
+] as const;
+
+const teamCalendars: Record<(typeof laLigaTeams)[number], string[]> = {
+  'Atletico de Madrid': [
+    'Matchday 1: Atletico de Madrid vs Valencia',
+    'Matchday 2: Villarreal vs Atletico de Madrid',
+    'Matchday 3: Atletico de Madrid vs Sevilla',
+  ],
+  'Athletic Club': [
+    'Matchday 1: Athletic Club vs Getafe',
+    'Matchday 2: Real Sociedad vs Athletic Club',
+    'Matchday 3: Athletic Club vs Girona',
+  ],
+  Barcelona: [
+    'Matchday 1: Barcelona vs Mallorca',
+    'Matchday 2: Celta vs Barcelona',
+    'Matchday 3: Barcelona vs Athletic Club',
+  ],
+  'Real Betis': [
+    'Matchday 1: Real Betis vs Osasuna',
+    'Matchday 2: Las Palmas vs Real Betis',
+    'Matchday 3: Real Betis vs Real Sociedad',
+  ],
+  'Real Madrid': [
+    'Matchday 1: Real Madrid vs Alaves',
+    'Matchday 2: Espanyol vs Real Madrid',
+    'Matchday 3: Real Madrid vs Villarreal',
+  ],
+  'Real Sociedad': [
+    'Matchday 1: Real Sociedad vs Rayo Vallecano',
+    'Matchday 2: Athletic Club vs Real Sociedad',
+    'Matchday 3: Real Betis vs Real Sociedad',
+  ],
+  Sevilla: [
+    'Matchday 1: Sevilla vs Leganes',
+    'Matchday 2: Atletico de Madrid vs Sevilla',
+    'Matchday 3: Sevilla vs Celta',
+  ],
+  Valencia: [
+    'Matchday 1: Atletico de Madrid vs Valencia',
+    'Matchday 2: Valencia vs Osasuna',
+    'Matchday 3: Girona vs Valencia',
+  ],
+};
+
 export default function IndexScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [activePage, setActivePage] = useState<'home' | 'time' | 'weather'>(
-    'home'
-  );
+  const [activePage, setActivePage] = useState<
+    'home' | 'time' | 'weather' | 'calendar'
+  >('home');
   const [currentTime, setCurrentTime] = useState(() =>
     new Date().toLocaleTimeString()
   );
   const [weatherSummary, setWeatherSummary] = useState('Loading weather...');
   const [weatherError, setWeatherError] = useState('');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isTeamMenuOpen, setIsTeamMenuOpen] = useState(false);
+  const [selectedTeam, setSelectedTeam] =
+    useState<(typeof laLigaTeams)[number]>('Barcelona');
 
   useEffect(() => {
     if (!isLoggedIn || activePage !== 'time') {
@@ -101,6 +158,7 @@ export default function IndexScreen() {
     setIsLoggedIn(true);
     setActivePage('home');
     setIsMenuOpen(false);
+    setIsTeamMenuOpen(false);
   };
 
   const handleLogout = () => {
@@ -110,6 +168,7 @@ export default function IndexScreen() {
     setIsLoggedIn(false);
     setActivePage('home');
     setIsMenuOpen(false);
+    setIsTeamMenuOpen(false);
   };
 
   const refreshWeather = () => {
@@ -117,9 +176,10 @@ export default function IndexScreen() {
     setTimeout(() => setActivePage('weather'), 0);
   };
 
-  const openPage = (page: 'time' | 'weather') => {
+  const openPage = (page: 'time' | 'weather' | 'calendar') => {
     setActivePage(page);
     setIsMenuOpen(false);
+    setIsTeamMenuOpen(false);
   };
 
   if (isLoggedIn) {
@@ -195,9 +255,188 @@ export default function IndexScreen() {
       );
     }
 
-    return (
+    if (activePage === 'calendar') {
+      return (
         <ScreenContainer>
           <View className="gap-6">
+            <View className="items-center gap-3 rounded-[28px] border border-[#f2b489] bg-[#fff4e8] px-6 py-8">
+              <AppText variant="hero">La Liga calendar</AppText>
+              <AppText variant="body" color={tokens.color.text.secondary}>
+                Choose a team from the first Spanish league and review its next
+                fixtures.
+              </AppText>
+            </View>
+
+            <SectionCard title="Choose a team">
+              <View className="gap-3">
+                <Pressable
+                  className="rounded-3xl border border-[#dfc9b5] bg-[#fffaf4] px-4 py-4"
+                  onPress={() => setIsTeamMenuOpen((currentValue) => !currentValue)}
+                >
+                  <View className="flex-row items-center justify-between">
+                    <View className="gap-1">
+                      <AppText variant="caption">Selected team</AppText>
+                      <AppText variant="bodyStrong">{selectedTeam}</AppText>
+                    </View>
+                    <AppText variant="bodyStrong">
+                      {isTeamMenuOpen ? '▲' : '▼'}
+                    </AppText>
+                  </View>
+                </Pressable>
+
+                {isTeamMenuOpen ? (
+                  <View className="gap-3 rounded-[28px] border border-[#e5c8b0] bg-[#fff4e8] p-4">
+                    {laLigaTeams.map((team) => {
+                      const isSelected = selectedTeam === team;
+
+                      return (
+                        <Pressable
+                          key={team}
+                          className={`rounded-3xl border px-4 py-4 ${
+                            isSelected
+                              ? 'border-[#d96b2b] bg-[#fff0e2]'
+                              : 'border-[#dfc9b5] bg-[#fffaf4]'
+                          }`}
+                          onPress={() => {
+                            setSelectedTeam(team);
+                            setIsTeamMenuOpen(false);
+                          }}
+                        >
+                          <AppText
+                            variant="bodyStrong"
+                            color={
+                              isSelected
+                                ? tokens.color.brand.primary
+                                : tokens.color.text.primary
+                            }
+                          >
+                            {team}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </View>
+            </SectionCard>
+
+            <SectionCard title={`${selectedTeam} fixtures`}>
+              <View className="gap-3">
+                {teamCalendars[selectedTeam].map((fixture) => (
+                  <View
+                    key={fixture}
+                    className="rounded-3xl bg-[#fffaf4] px-4 py-4"
+                  >
+                    <AppText variant="body">{fixture}</AppText>
+                  </View>
+                ))}
+              </View>
+            </SectionCard>
+
+            <View className="flex-row gap-3">
+              <AppButton
+                label="Back home"
+                variant="secondary"
+                onPress={() => setActivePage('home')}
+              />
+              <AppButton label="Log out" onPress={handleLogout} />
+            </View>
+          </View>
+        </ScreenContainer>
+      );
+    }
+
+    return (
+      <ScreenContainer>
+        <View className="gap-6">
+          <View className="items-end">
+            <Pressable
+              className="min-h-14 w-[170px]"
+              onPress={() => setIsMenuOpen((currentValue) => !currentValue)}
+            >
+              {({ pressed }) => (
+                <View
+                  className="min-h-14 overflow-hidden rounded-md bg-[#040f16]"
+                  style={{
+                    shadowColor: '#2e2e2e',
+                    shadowOpacity: pressed ? 0.22 : 0.12,
+                    shadowRadius: pressed ? 16 : 10,
+                    shadowOffset: { width: 0, height: 6 },
+                    elevation: pressed ? 8 : 3,
+                  }}
+                >
+                  <View
+                    className="absolute bottom-0 left-0 top-0 items-center justify-center bg-[#0f2532]"
+                    style={{
+                      width: pressed ? '100%' : 70,
+                      transform: [{ scale: pressed ? 0.96 : 1 }],
+                    }}
+                  >
+                    <AppText
+                      variant="button"
+                      color={tokens.color.surface.primary}
+                      style={{ fontSize: 18 }}
+                    >
+                      {pressed ? '...' : '≡'}
+                    </AppText>
+                  </View>
+
+                  <View className="min-h-14 items-center justify-center px-5">
+                    <AppText
+                      variant="button"
+                      color={tokens.color.surface.primary}
+                      style={{
+                        opacity: pressed ? 0 : 1,
+                        transform: [{ translateX: 28 }],
+                        fontSize: 15,
+                        textTransform: 'uppercase',
+                        fontWeight: '600',
+                      }}
+                    >
+                      {isMenuOpen ? 'Close' : 'Open'}
+                    </AppText>
+                  </View>
+                </View>
+              )}
+            </Pressable>
+          </View>
+
+          {isMenuOpen ? (
+            <View className="rounded-[28px] border border-[#e5c8b0] bg-[#fff4e8] p-4">
+              <View className="gap-3">
+                <Pressable
+                  className="rounded-3xl bg-[#fffaf4] px-4 py-4"
+                  onPress={() => openPage('time')}
+                >
+                  <AppText variant="bodyStrong">Time page</AppText>
+                  <AppText variant="body" color={tokens.color.text.secondary}>
+                    See the current local device time.
+                  </AppText>
+                </Pressable>
+
+                <Pressable
+                  className="rounded-3xl bg-[#fffaf4] px-4 py-4"
+                  onPress={() => openPage('weather')}
+                >
+                  <AppText variant="bodyStrong">Weather now</AppText>
+                  <AppText variant="body" color={tokens.color.text.secondary}>
+                    Check current weather in El Puerto de Santa Maria.
+                  </AppText>
+                </Pressable>
+
+                <Pressable
+                  className="rounded-3xl bg-[#fffaf4] px-4 py-4"
+                  onPress={() => openPage('calendar')}
+                >
+                  <AppText variant="bodyStrong">La Liga calendar</AppText>
+                  <AppText variant="body" color={tokens.color.text.secondary}>
+                    Choose a first-division team and see its fixtures.
+                  </AppText>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
           <View className="items-center gap-3 rounded-[28px] border border-[#f2b489] bg-[#fff4e8] px-6 py-8">
             <AppText variant="hero">{'Hi admin \u{1F44B}'}</AppText>
             <AppText variant="body" color={tokens.color.text.secondary}>
@@ -209,95 +448,27 @@ export default function IndexScreen() {
             <View className="gap-3">
               <AppText variant="bodyStrong">You are logged in correctly.</AppText>
               <AppText variant="body" color={tokens.color.text.secondary}>
-                This is a basic home view shown after signing in with the mock
-                credentials.
+                Choose one of the quick actions below to explore the app.
               </AppText>
             </View>
           </SectionCard>
 
-          <SectionCard title="Quick menu">
-            <View className="gap-3">
-              <Pressable
-                className="min-h-14"
-                onPress={() => setIsMenuOpen((currentValue) => !currentValue)}
-              >
-                {({ pressed }) => (
-                  <View
-                    className="min-h-14 overflow-hidden rounded-md bg-[#040f16]"
-                    style={{
-                      shadowColor: '#2e2e2e',
-                      shadowOpacity: pressed ? 0.22 : 0.12,
-                      shadowRadius: pressed ? 16 : 10,
-                      shadowOffset: { width: 0, height: 6 },
-                      elevation: pressed ? 8 : 3,
-                    }}
-                  >
-                    <View
-                      className="absolute bottom-0 left-0 top-0 items-center justify-center bg-[#0f2532]"
-                      style={{
-                        width: pressed ? '100%' : 70,
-                        transform: [{ scale: pressed ? 0.96 : 1 }],
-                      }}
-                    >
-                      <AppText
-                        variant="button"
-                        color={tokens.color.surface.primary}
-                        style={{ fontSize: 18 }}
-                      >
-                        {pressed ? '•••' : '≡'}
-                      </AppText>
-                    </View>
+          <View className="flex-row gap-3">
+            <AppButton
+              label="Open time page"
+              onPress={() => setActivePage('time')}
+            />
+            <AppButton
+              label="Open weather"
+              variant="secondary"
+              onPress={() => setActivePage('weather')}
+            />
+          </View>
 
-                    <View className="min-h-14 items-center justify-center px-5">
-                      <AppText
-                        variant="button"
-                        color={tokens.color.surface.primary}
-                        style={{
-                          opacity: pressed ? 0 : 1,
-                          transform: [{ translateX: 28 }],
-                          fontSize: 15,
-                          textTransform: 'uppercase',
-                          fontWeight: '600',
-                        }}
-                      >
-                        {isMenuOpen ? 'Close menu' : 'Open menu'}
-                      </AppText>
-                    </View>
-                  </View>
-                )}
-              </Pressable>
-
-              {isMenuOpen ? (
-                <View className="gap-3 rounded-[28px] border border-[#e5c8b0] bg-[#fff4e8] p-4">
-                  <Pressable
-                    className="rounded-3xl bg-[#fffaf4] px-4 py-4"
-                    onPress={() => openPage('time')}
-                  >
-                    <AppText variant="bodyStrong">Open time page</AppText>
-                    <AppText
-                      variant="body"
-                      color={tokens.color.text.secondary}
-                    >
-                      See the current local device time.
-                    </AppText>
-                  </Pressable>
-
-                  <Pressable
-                    className="rounded-3xl bg-[#fffaf4] px-4 py-4"
-                    onPress={() => openPage('weather')}
-                  >
-                    <AppText variant="bodyStrong">Open weather</AppText>
-                    <AppText
-                      variant="body"
-                      color={tokens.color.text.secondary}
-                    >
-                      Check current weather in El Puerto de Santa Maria.
-                    </AppText>
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
-          </SectionCard>
+          <AppButton
+            label="Open La Liga calendar"
+            onPress={() => setActivePage('calendar')}
+          />
 
           <View className="flex-row gap-3">
             <AppButton
