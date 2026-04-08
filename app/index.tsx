@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, TextInput, View } from 'react-native';
+import { Asset } from 'expo-asset';
+import Constants from 'expo-constants';
+import * as MediaLibrary from 'expo-media-library';
+import * as Sharing from 'expo-sharing';
 
 import { AppButton } from '../src/components/ui/app-button';
 import { SectionCard } from '../src/components/ui/section-card';
@@ -66,19 +70,45 @@ const teamCalendars: Record<(typeof laLigaTeams)[number], string[]> = {
   ],
 };
 
+const downloadSources = [
+  {
+    title: 'Photo 1',
+    description: 'Local image stored in assets/downloads/photo-1.jpg.',
+    link: 'https://unsplash.com',
+    assetModule: require('../assets/downloads/photo-1.jpg'),
+    fileName: 'photo-1.jpg',
+  },
+  {
+    title: 'Photo 2',
+    description: 'Local image stored in assets/downloads/photo-2.jpg.',
+    link: 'https://www.pexels.com',
+    assetModule: require('../assets/downloads/photo-2.jpg'),
+    fileName: 'photo-2.jpg',
+  },
+  {
+    title: 'Photo 3',
+    description: 'Local image stored in assets/downloads/photo-3.jpg.',
+    link: 'https://www.lummi.ai',
+    assetModule: require('../assets/downloads/photo-3.jpg'),
+    fileName: 'photo-3.jpg',
+  },
+] as const;
+
 export default function IndexScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [activePage, setActivePage] = useState<
-    'home' | 'time' | 'weather' | 'calendar'
+    'home' | 'time' | 'weather' | 'calendar' | 'downloads'
   >('home');
   const [currentTime, setCurrentTime] = useState(() =>
     new Date().toLocaleTimeString()
   );
   const [weatherSummary, setWeatherSummary] = useState('Loading weather...');
   const [weatherError, setWeatherError] = useState('');
+  const [downloadMessage, setDownloadMessage] = useState('');
+  const [downloadingFileName, setDownloadingFileName] = useState('');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isTeamMenuOpen, setIsTeamMenuOpen] = useState(false);
   const [selectedTeam, setSelectedTeam] =
@@ -176,10 +206,75 @@ export default function IndexScreen() {
     setTimeout(() => setActivePage('weather'), 0);
   };
 
-  const openPage = (page: 'time' | 'weather' | 'calendar') => {
+  const openPage = (
+    page: 'time' | 'weather' | 'calendar' | 'downloads'
+  ) => {
     setActivePage(page);
     setIsMenuOpen(false);
     setIsTeamMenuOpen(false);
+  };
+
+  const openExternalLink = async (url: string) => {
+    await Linking.openURL(url);
+  };
+
+  const downloadImage = async (assetModule: number, fileName: string) => {
+    try {
+      setDownloadingFileName(fileName);
+      setDownloadMessage('Downloading image...');
+
+      if (Platform.OS === 'web') {
+        throw new Error('Gallery downloads are only available on Android or iPhone.');
+      }
+
+      const asset = Asset.fromModule(assetModule);
+      await asset.downloadAsync();
+
+      if (!asset.localUri) {
+        throw new Error('Asset local URI is not available.');
+      }
+
+      if (Constants.appOwnership === 'expo') {
+        const isSharingAvailable = await Sharing.isAvailableAsync();
+
+        if (!isSharingAvailable) {
+          throw new Error('Sharing is not available on this device.');
+        }
+
+        await Sharing.shareAsync(asset.localUri, {
+          dialogTitle: `Share ${fileName}`,
+          mimeType: 'image/jpeg',
+        });
+        setDownloadMessage(
+          `Expo Go shared ${fileName}. Gallery saving needs a development build.`
+        );
+        Alert.alert(
+          'Image shared',
+          'Expo Go cannot save directly to the gallery here, so the image was opened in the share sheet instead.'
+        );
+        return;
+      }
+
+      const permission = await MediaLibrary.requestPermissionsAsync(false, [
+        'photo',
+      ]);
+
+      if (!permission.granted) {
+        throw new Error('Gallery permission was denied.');
+      }
+
+      await MediaLibrary.saveToLibraryAsync(asset.localUri);
+
+      setDownloadMessage(`Image saved to your phone gallery as ${fileName}.`);
+      Alert.alert('Download complete', `${fileName} was saved to your gallery.`);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unknown download error';
+      setDownloadMessage(`Image download failed: ${message}`);
+      Alert.alert('Download failed', message);
+    } finally {
+      setDownloadingFileName('');
+    }
   };
 
   if (isLoggedIn) {
@@ -271,15 +366,17 @@ export default function IndexScreen() {
               <View className="gap-3">
                 <Pressable
                   className="rounded-3xl border border-[#dfc9b5] bg-[#fffaf4] px-4 py-4"
-                  onPress={() => setIsTeamMenuOpen((currentValue) => !currentValue)}
+                  onPress={() =>
+                    setIsTeamMenuOpen((currentValue) => !currentValue)
+                  }
                 >
                   <View className="flex-row items-center justify-between">
                     <View className="gap-1">
-                      <AppText variant="caption">Selected team</AppText>
+                      <AppText variant="caption">Selected club</AppText>
                       <AppText variant="bodyStrong">{selectedTeam}</AppText>
                     </View>
                     <AppText variant="bodyStrong">
-                      {isTeamMenuOpen ? '▲' : '▼'}
+                      {isTeamMenuOpen ? '^' : 'v'}
                     </AppText>
                   </View>
                 </Pressable>
@@ -346,6 +443,81 @@ export default function IndexScreen() {
       );
     }
 
+    if (activePage === 'downloads') {
+      return (
+        <ScreenContainer>
+          <View className="gap-6">
+            <View className="items-center gap-3 rounded-[28px] border border-[#f2b489] bg-[#fff4e8] px-6 py-8">
+              <AppText variant="hero">Download images</AppText>
+              <AppText variant="body" color={tokens.color.text.secondary}>
+                Open these websites or save one sample image directly into your
+                phone gallery.
+              </AppText>
+            </View>
+
+            <SectionCard title="Download folder">
+              <View className="gap-3">
+                {downloadSources.map((source) => (
+                  <View
+                    key={source.title}
+                    className="rounded-3xl border border-[#dfc9b5] bg-[#fffaf4] px-4 py-4"
+                  >
+                    <View className="gap-3">
+                      <View className="gap-1">
+                        <AppText variant="bodyStrong">{source.title}</AppText>
+                        <AppText
+                          variant="body"
+                          color={tokens.color.text.secondary}
+                        >
+                          {source.description}
+                        </AppText>
+                      </View>
+
+                      <View className="flex-row gap-3">
+                        <AppButton
+                          label="Open site"
+                          variant="secondary"
+                          onPress={() => openExternalLink(source.link)}
+                        />
+                        <AppButton
+                          label={
+                            downloadingFileName === source.fileName
+                              ? 'Downloading...'
+                              : 'Download image'
+                          }
+                          disabled={downloadingFileName === source.fileName}
+                          onPress={() =>
+                            downloadImage(source.assetModule, source.fileName)
+                          }
+                        />
+                      </View>
+                    </View>
+                  </View>
+                ))}
+
+                {downloadMessage ? (
+                  <View className="rounded-3xl bg-[#efe7d6] px-4 py-4">
+                    <AppText variant="body" color={tokens.color.text.secondary}>
+                      {downloadMessage}
+                    </AppText>
+                  </View>
+                ) : null}
+              </View>
+            </SectionCard>
+
+            <View className="flex-row gap-3">
+              <AppButton
+                label="Back home"
+                variant="secondary"
+                onPress={() => setActivePage('home')}
+              />
+              <AppButton label="Log out" onPress={handleLogout} />
+            </View>
+          </View>
+        </ScreenContainer>
+      );
+    }
+
     return (
       <ScreenContainer>
         <View className="gap-6">
@@ -377,7 +549,7 @@ export default function IndexScreen() {
                       color={tokens.color.surface.primary}
                       style={{ fontSize: 18 }}
                     >
-                      {pressed ? '...' : '≡'}
+                      {pressed ? '...' : '='}
                     </AppText>
                   </View>
 
@@ -433,6 +605,16 @@ export default function IndexScreen() {
                     Choose a first-division team and see its fixtures.
                   </AppText>
                 </Pressable>
+
+                <Pressable
+                  className="rounded-3xl bg-[#fffaf4] px-4 py-4"
+                  onPress={() => openPage('downloads')}
+                >
+                  <AppText variant="bodyStrong">Download images</AppText>
+                  <AppText variant="body" color={tokens.color.text.secondary}>
+                    Open three image websites and download sample photos.
+                  </AppText>
+                </Pressable>
               </View>
             </View>
           ) : null}
@@ -468,6 +650,12 @@ export default function IndexScreen() {
           <AppButton
             label="Open La Liga calendar"
             onPress={() => setActivePage('calendar')}
+          />
+
+          <AppButton
+            label="Open downloads"
+            variant="secondary"
+            onPress={() => setActivePage('downloads')}
           />
 
           <View className="flex-row gap-3">
